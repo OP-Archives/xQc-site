@@ -1,13 +1,22 @@
+import { YoutubeVod, CustomVod, Games } from '@op-archives/vod-components';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import Frontpage from './Frontpage';
 import GamesPage from './games/Games';
 import GamesLibrary from './games/GamesLibrary';
-import Frontpage from './Frontpage';
 import Navbar from './navbar/navbar';
 import ErrorBoundary from './utils/ErrorBoundary';
-import Vods from './vods/Vods';
+import Loading from './utils/Loading';
 import NotFound from './utils/NotFound';
+import Vods from './vods/Vods';
 import '@op-archives/vod-components/index.css';
-import { YoutubeVod, CustomVod, Games } from '@op-archives/vod-components';
+
+// The suggestions feature is its own chunk: it only loads when someone opens it.
+const SuggestionsPage = lazy(() => import('./suggestions/SuggestionsPage'));
+const SubmitPage = lazy(() => import('./suggestions/SubmitPage'));
+const MyIdeasPage = lazy(() => import('./suggestions/MyIdeasPage'));
+const ModerationPage = lazy(() => import('./suggestions/ModerationPage'));
+const IdeaPage = lazy(() => import('./suggestions/IdeaPage'));
 
 const channel = import.meta.env.VITE_CHANNEL;
 const logo = '/loading.gif';
@@ -36,6 +45,46 @@ function AppLayout() {
         <Route path="/vods" element={<Vods />} />
         <Route path="/games" element={<GamesPage />} />
         <Route path="/library" element={<GamesLibrary />} />
+        <Route
+          path="/suggestions"
+          element={
+            <Suspense fallback={<Loading />}>
+              <SuggestionsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/suggestions/new"
+          element={
+            <Suspense fallback={<Loading />}>
+              <SubmitPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/suggestions/mine"
+          element={
+            <Suspense fallback={<Loading />}>
+              <MyIdeasPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/suggestions/mod"
+          element={
+            <Suspense fallback={<Loading />}>
+              <ModerationPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/suggestions/:id"
+          element={
+            <Suspense fallback={<Loading />}>
+              <IdeaPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<NotFound channel={channel} />} />
       </Route>
 
@@ -89,13 +138,7 @@ function AppLayout() {
       <Route
         path="/manual/:vodId"
         element={
-          <CustomVod
-            type="manual"
-            logo={logo}
-            channel={channel}
-            archiveApiBase={archiveApiBase}
-            twitchId={twitchId}
-          />
+          <CustomVod type="manual" logo={logo} channel={channel} archiveApiBase={archiveApiBase} twitchId={twitchId} />
         }
       />
       <Route

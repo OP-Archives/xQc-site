@@ -1,4 +1,4 @@
-import { Home, Gamepad2, Menu, BookOpen, AlertCircle, Film } from 'lucide-react';
+import { Home, Gamepad2, Menu, BookOpen, AlertCircle, Film, Lightbulb } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import CustomLink from '../utils/CustomLink';
 
@@ -16,6 +16,7 @@ const mainLinks = [
   { title: `Vods`, path: `/vods`, icon: <Film className="text-primary" size={20} /> },
   { title: `Games`, path: `/games`, icon: <Gamepad2 className="text-primary" size={20} /> },
   { title: 'Library', path: '/library', icon: <BookOpen className="text-primary" size={20} /> },
+  { title: 'Ideas', path: '/suggestions', icon: <Lightbulb className="text-primary" size={20} /> },
   {
     title: `Issues`,
     path: `${import.meta.env.VITE_GITHUB}/issues`,

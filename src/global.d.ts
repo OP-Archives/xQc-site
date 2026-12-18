@@ -52,6 +52,10 @@ interface ViteEnv {
   VITE_DEFAULT_DELAY: string;
   VITE_TWITCH_ID: string;
   VITE_CDN: string;
+  /** Optional. Defaults to '/api' on the same site. */
+  VITE_SUGGESTIONS_API_BASE?: string;
+  /** Optional. Cloudflare Turnstile site key; leave unset while Turnstile is off. */
+  VITE_TURNSTILE_SITE_KEY?: string;
 }
 
 interface ImportMeta {

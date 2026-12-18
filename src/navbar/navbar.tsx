@@ -1,4 +1,4 @@
-import { Gamepad2, Library, AlertCircle, Video } from 'lucide-react';
+import { Gamepad2, Library, AlertCircle, Video, Lightbulb } from 'lucide-react';
 import { KickIcon } from '../assets/icons';
 import Logo from '../assets/logo.png';
 import CustomLink from '../utils/CustomLink';
@@ -87,6 +87,14 @@ export default function Navbar({ channel }: NavbarProps) {
                 <div className="flex justify-center items-center gap-1">
                   <Library className="text-primary mr-0.5" size={24} />
                   <span className="text-primary font-semibold text-lg">Library</span>
+                </div>
+              </CustomLink>
+            </div>
+            <div className="mr-2">
+              <CustomLink href="/suggestions">
+                <div className="flex justify-center items-center gap-1">
+                  <Lightbulb className="text-primary mr-0.5" size={24} />
+                  <span className="text-primary font-semibold text-lg">Ideas</span>
                 </div>
               </CustomLink>
             </div>
