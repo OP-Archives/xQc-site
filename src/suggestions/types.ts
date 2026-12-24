@@ -35,6 +35,9 @@ export interface Suggestion {
   title: string;
   body: string;
   category: string;
+  /** Game slug and display name. */
+  game: string;
+  gameName: string;
   status: SuggestionStatus;
   up: number;
   down: number;
@@ -80,6 +83,8 @@ export interface MeUser {
   canSubmit: boolean;
   voteEligibleAt: string;
   submitEligibleAt: string;
+  /** Sub-only posting: ok, none (not subscribed), or unverified (needs a fresh check). */
+  subStatus?: 'ok' | 'none' | 'unverified';
 }
 
 export interface SuggestionsConfig {
@@ -92,9 +97,27 @@ export interface SuggestionsConfig {
   councilWeight: number;
   reportThreshold: number;
   turnstileEnabled: boolean;
+  subOnly?: boolean;
+  subChannel?: string;
 }
 
+export interface Game {
+  slug: string;
+  name: string;
+  /** Accepts new ideas. */
+  open: boolean;
+  /** Public ideas still being considered. */
+  ideas: number;
+}
+
+export type GameChange =
+  | { type: 'add'; name: string }
+  | { type: 'update'; slug: string; name?: string; open?: boolean }
+  | { type: 'delete'; slug: string };
+
 export interface ListParams {
+  /** Slug, or '' for every game. */
+  game: string;
   sort: SortKey;
   category: string;
   status: StatusFilter;
@@ -103,6 +126,7 @@ export interface ListParams {
 }
 
 export interface NewSuggestionInput {
+  game: string;
   title: string;
   body: string;
   category: string;
@@ -117,6 +141,7 @@ export interface ModListParams {
   reported: boolean;
   hidden: boolean;
   q: string;
+  game: string;
   sort: ModSort;
   page: number;
 }
@@ -137,7 +162,7 @@ export interface ModAction {
   id: number;
   actorName: string;
   action: string;
-  targetType: 'suggestion' | 'user';
+  targetType: 'suggestion' | 'user' | 'game';
   targetId: string;
   targetLabel: string;
   note: string;

@@ -1,11 +1,11 @@
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { parseAudioUrl, PROVIDER_NAMES } from './audio';
 import AudioClip from './AudioClip';
-import { useMe, useSubmitSuggestion, useSuggestionsConfig } from './hooks';
+import { useGames, useMe, useSubmitSuggestion, useSuggestionsConfig } from './hooks';
 import Turnstile from './Turnstile';
-import { AuthBar, LoginButton, Notice, PageShell, shortDate, SubNav } from './ui';
+import { AUTH_ERRORS, AuthBar, LoginButton, Notice, PageShell, shortDate, SubNav } from './ui';
 
 const TURNSTILE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
@@ -24,6 +24,28 @@ export default function SubmitPage() {
   const { data: config } = useSuggestionsConfig();
   const submit = useSubmitSuggestion();
   const user = me?.user ?? null;
+
+  const [params, setParams] = useSearchParams();
+  const gamesQuery = useGames();
+  const openGames = (gamesQuery.data?.data ?? []).filter((g) => g.open);
+  const [picked, setPicked] = useState(params.get('game') ?? '');
+  const game = openGames.find((g) => g.slug === picked)?.slug ?? (openGames.length === 1 ? openGames[0].slug : '');
+  const subChannel = config?.subChannel ?? 'xQc';
+
+  // Coming back from Twitch with an error: show it once.
+  const [authError, setAuthError] = useState('');
+  const authParam = params.get('auth_error');
+  useEffect(() => {
+    if (!authParam) return;
+    setAuthError(AUTH_ERRORS[authParam] ?? AUTH_ERRORS.server);
+    setParams(
+      (p) => {
+        p.delete('auth_error');
+        return p;
+      },
+      { replace: true }
+    );
+  }, [authParam, setParams]);
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -47,6 +69,7 @@ export default function SubmitPage() {
     b >= limits.bodyMin &&
     b <= limits.bodyMax &&
     !!category &&
+    !!game &&
     !parsed.error &&
     (!needsTurnstile || !!token);
 
@@ -54,6 +77,7 @@ export default function SubmitPage() {
     e.preventDefault();
     if (!ready || submit.isPending) return;
     submit.mutate({
+      game,
       title: title.trim(),
       body: body.trim(),
       category,
@@ -63,17 +87,19 @@ export default function SubmitPage() {
   };
 
   let content;
-  if (meLoading) {
+  if (meLoading || gamesQuery.isLoading) {
     content = <div className="h-64 animate-pulse rounded-xl bg-dark-light" />;
   } else if (!user) {
     content = (
       <div className="rounded-xl border border-border bg-dark-light p-6">
         <p className="font-medium text-text-primary">Log in with Twitch to suggest an idea.</p>
         <p className="mt-1 text-sm text-text-secondary">
-          We only use your Twitch name and picture. No email, no posting.
+          {config?.subOnly
+            ? `Suggesting is for ${subChannel} subs, so Twitch will ask to let us see if you’re subscribed. Voting is open to everyone.`
+            : 'We only use your Twitch name and picture. No email, no posting.'}
         </p>
         <div className="mt-4">
-          <LoginButton />
+          <LoginButton checkSub={config?.subOnly} />
         </div>
       </div>
     );
@@ -84,6 +110,43 @@ export default function SubmitPage() {
         spam out. You can still browse and vote.
       </Notice>
     );
+  } else if (user.subStatus === 'none') {
+    content = (
+      <div className="rounded-xl border border-border bg-dark-light p-6">
+        <p className="font-medium text-text-primary">Suggesting ideas is for {subChannel} subs.</p>
+        <p className="mt-1 text-sm text-text-secondary">
+          Twitch says {user.displayName} isn’t subscribed right now. Gifted and Prime subs count too. You can still vote
+          on every idea.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <a
+            href={`https://www.twitch.tv/subs/${subChannel.toLowerCase()}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md bg-text-primary px-4 py-1.5 text-sm font-semibold text-dark hover:opacity-85"
+          >
+            Subscribe on Twitch
+          </a>
+          <LoginButton label="Check again" checkSub />
+        </div>
+      </div>
+    );
+  } else if (user.subStatus === 'unverified') {
+    content = (
+      <div className="rounded-xl border border-border bg-dark-light p-6">
+        <p className="font-medium text-text-primary">Confirm your sub to suggest an idea.</p>
+        <p className="mt-1 text-sm text-text-secondary">
+          Suggesting is for {subChannel} subs. Twitch will tell us whether you’re subscribed and bring you right back.
+        </p>
+        <div className="mt-4">
+          <LoginButton label="Check my sub" checkSub />
+        </div>
+      </div>
+    );
+  } else if (gamesQuery.isError) {
+    content = <Notice tone="error">{gamesQuery.error.message}</Notice>;
+  } else if (openGames.length === 0) {
+    content = <Notice>No game is taking new ideas right now. You can still vote on the ones already posted.</Notice>;
   } else if (submit.isSuccess) {
     content = (
       <div className="rounded-xl border border-border bg-dark-light p-6">
@@ -92,7 +155,7 @@ export default function SubmitPage() {
           Your idea is live
         </div>
         <p className="mt-2 text-sm text-text-secondary">
-          Anyone can vote on it now. It can take up to 15 seconds to show in the main list.
+          Anyone can vote on it now. It can take a few seconds to show in the main list.
         </p>
         <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
           <Link to={`/suggestions/${submit.data?.id ?? ''}`} className="underline">
@@ -121,6 +184,24 @@ export default function SubmitPage() {
         noValidate
       >
         {submit.isError && <Notice tone="error">{submit.error.message}</Notice>}
+
+        {openGames.length > 1 && (
+          <div>
+            <label htmlFor="sg-game" className="mb-1.5 block text-sm font-medium text-text-primary">
+              Game
+            </label>
+            <select id="sg-game" className={field} value={game} onChange={(e) => setPicked(e.target.value)}>
+              <option value="" disabled>
+                Pick one
+              </option>
+              {openGames.map((g) => (
+                <option key={g.slug} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <div className="mb-1.5 flex items-baseline justify-between">
@@ -237,6 +318,11 @@ export default function SubmitPage() {
       <p className="mb-6 text-text-secondary">
         One idea per post, up to 3 a day. Check the list first: duplicates get closed.
       </p>
+      {authError && (
+        <Notice tone="error" onDismiss={() => setAuthError('')}>
+          {authError}
+        </Notice>
+      )}
       {content}
     </PageShell>
   );

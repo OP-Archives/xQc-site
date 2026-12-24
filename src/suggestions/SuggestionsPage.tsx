@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PaginationControls from '../utils/PaginationControls';
 import { CouncilStrip } from './council';
-import { useMe, useMyVotes, useSuggestionsConfig, useSuggestionsList, useVote } from './hooks';
+import { GameSwitcher } from './games';
+import { useGames, useMe, useMyVotes, useSuggestionsConfig, useSuggestionsList, useVote } from './hooks';
 import SuggestionCard from './SuggestionCard';
 import type { SortKey, StatusFilter, SuggestionStatus, VoteValue } from './types';
 import { AUTH_ERRORS, AuthBar, LoginButton, Notice, PageShell, SubNav, shortDate } from './ui';
@@ -31,6 +32,7 @@ export default function SuggestionsPage() {
   const [params, setParams] = useSearchParams();
   const sortParam = params.get('sort');
   const sort: SortKey = sortParam === 'net' || sortParam === 'new' ? sortParam : 'top';
+  const game = params.get('game') ?? '';
   const category = params.get('category') ?? '';
   const council = params.get('council') === '1';
   const statusParam = params.get('status') ?? 'open';
@@ -41,13 +43,18 @@ export default function SuggestionsPage() {
   const user = me?.user ?? null;
   const { data: config } = useSuggestionsConfig();
   const { data: myVotes } = useMyVotes(!!user);
-  const list = useSuggestionsList({ sort, category, status, council, page });
+  const list = useSuggestionsList({ game, sort, category, status, council, page });
+  const { data: gamesData } = useGames();
+  const games = gamesData?.data ?? [];
+  const current = game ? games.find((g) => g.slug === game) : games.length === 1 ? games[0] : undefined;
+  const heading = current ? `Ideas for ${current.name}` : 'Game ideas';
+  const closed = current ? !current.open : games.length > 0 && !games.some((g) => g.open);
   const vote = useVote(!!user?.council);
   const [flash, setFlash] = useState<Flash>(null);
 
   useEffect(() => {
-    document.title = `Ideas for The Last Drive - ${import.meta.env.VITE_CHANNEL}`;
-  }, []);
+    document.title = `${heading} - ${import.meta.env.VITE_CHANNEL}`;
+  }, [heading]);
 
   // One-shot login error coming back from the Twitch redirect.
   const authError = params.get('auth_error');
@@ -94,16 +101,18 @@ export default function SuggestionsPage() {
   const pageSize = list.data?.meta.pageSize ?? config?.pageSize ?? 20;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const preserve: Record<string, string> = {
+    ...(game ? { game } : {}),
     ...(sort !== 'top' ? { sort } : {}),
     ...(category ? { category } : {}),
     ...(council ? { council: '1' } : {}),
     ...(status !== 'open' ? { status } : {}),
   };
+  const newIdea = game ? `/suggestions/new?game=${encodeURIComponent(game)}` : '/suggestions/new';
   const counts = list.data?.counts;
   const countFor = (covers: SuggestionStatus[]) => covers.reduce((n, st) => n + (counts?.[st] ?? 0), 0);
 
   return (
-    <PageShell scrollKey={`${sort}|${status}|${category}|${council}|${page}`}>
+    <PageShell scrollKey={`${game}|${sort}|${status}|${category}|${council}|${page}`}>
       <header className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SubNav active="all" />
@@ -111,21 +120,26 @@ export default function SuggestionsPage() {
         </div>
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-xl">
-            <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-              Ideas for The Last Drive
-            </h1>
+            <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{heading}</h1>
             <p className="mt-2 text-text-secondary">
-              Suggest what should go into xQc's game and vote on what others suggested. The most upvoted ideas rise to
-              the top. Mods mark ideas as planned, completed, or not planned as things move along.
+              Vote on what should go into xQc's {current ? 'game' : 'games'}. The most upvoted ideas rise to the top,
+              and mods mark them as planned, completed, or not planned as things move along.
+              {config?.subOnly && ` Suggesting is for ${config.subChannel} subs. Voting is open to everyone.`}
             </p>
           </div>
-          <Link
-            to="/suggestions/new"
-            className="inline-flex items-center gap-1.5 rounded-md bg-text-primary px-4 py-2 text-sm font-semibold text-dark transition-opacity hover:opacity-85"
-          >
-            <Plus size={16} strokeWidth={2.5} />
-            Suggest an idea
-          </Link>
+          {closed ? (
+            <span className="rounded-md border border-border px-4 py-2 text-sm text-text-secondary">
+              Not taking new ideas
+            </span>
+          ) : (
+            <Link
+              to={newIdea}
+              className="inline-flex items-center gap-1.5 rounded-md bg-text-primary px-4 py-2 text-sm font-semibold text-dark transition-opacity hover:opacity-85"
+            >
+              <Plus size={16} strokeWidth={2.5} />
+              Suggest an idea
+            </Link>
+          )}
         </div>
       </header>
 
@@ -137,6 +151,8 @@ export default function SuggestionsPage() {
           </div>
         </Notice>
       )}
+
+      <GameSwitcher games={games} value={game} onChange={(g) => update({ game: g || null })} />
 
       <CouncilStrip />
 
@@ -255,14 +271,17 @@ export default function SuggestionsPage() {
                   : 'No ideas yet.'}
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            {council ? 'Check back after they’ve voted, or browse everything.' : 'Be the first to suggest one.'}
+            {council
+              ? 'Check back after they’ve voted, or browse everything.'
+              : closed
+                ? 'This game isn’t taking new ideas right now.'
+                : 'Be the first to suggest one.'}
           </p>
-          <Link
-            to={council ? '/suggestions' : '/suggestions/new'}
-            className="mt-4 inline-block text-sm font-semibold underline"
-          >
-            {council ? 'Browse all ideas' : 'Suggest an idea'}
-          </Link>
+          {(council || !closed) && (
+            <Link to={council ? '/suggestions' : newIdea} className="mt-4 inline-block text-sm font-semibold underline">
+              {council ? 'Browse all ideas' : 'Suggest an idea'}
+            </Link>
+          )}
         </div>
       )}
 
@@ -270,7 +289,13 @@ export default function SuggestionsPage() {
         <ol className={`space-y-3 transition-opacity ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           {items.map((s) => (
             <li key={s.id}>
-              <SuggestionCard s={s} me={user} mine={myVotes?.votes[s.id] ?? 0} onVote={(v) => onVote(s.id, v)} />
+              <SuggestionCard
+                s={s}
+                me={user}
+                showGame={!game && games.length > 1}
+                mine={myVotes?.votes[s.id] ?? 0}
+                onVote={(v) => onVote(s.id, v)}
+              />
             </li>
           ))}
         </ol>
