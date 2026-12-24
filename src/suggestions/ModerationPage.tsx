@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDebouncedSetter } from '../utils/debounceHelper';
 import PaginationControls from '../utils/PaginationControls';
-import { useBulkStatus, useMe, useModActions, useModList, useTeam, useTeamUpdate } from './hooks';
+import { GamesAdmin } from './games';
+import { useBulkStatus, useGames, useMe, useModActions, useModList, useTeam, useTeamUpdate } from './hooks';
 import SuggestionCard from './SuggestionCard';
 import type { MeUser, ModAction, ModListParams, ModSort, SuggestionStatus } from './types';
 import { AuthBar, Avatar, isModRole, LoginButton, Notice, PageShell, STATUS_META, SubNav, timeAgo } from './ui';
 
-type View = 'reported' | 'hidden' | 'removed' | 'all' | 'activity' | 'team';
+type View = 'reported' | 'hidden' | 'removed' | 'all' | 'activity' | 'games' | 'team';
 
 const SORTS: { key: ModSort; label: string }[] = [
   { key: 'newest', label: 'Newest first' },
@@ -44,6 +45,11 @@ function describe(a: ModAction): string {
     'role:mod': 'made a mod:',
     'role:user': 'removed mod rights from',
     'role:admin': 'made an admin:',
+    'game:add': 'added the game',
+    'game:rename': 'renamed a game to',
+    'game:close': 'closed to new ideas:',
+    'game:open': 'reopened to new ideas:',
+    'game:delete': 'deleted the game',
     'council:add': 'added to the council:',
     'council:remove': 'removed from the council:',
   };
@@ -312,6 +318,8 @@ function IdeaQueue({ view, me }: { view: 'reported' | 'hidden' | 'removed' | 'al
   const sortParam = params.get('sort') as ModSort | null;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
+  const game = params.get('game') ?? '';
+  const games = useGames().data?.data ?? [];
   const [search, setSearch] = useState(q);
   const [flash, setFlash] = useState('');
 
@@ -320,6 +328,7 @@ function IdeaQueue({ view, me }: { view: 'reported' | 'hidden' | 'removed' | 'al
     reported: view === 'reported',
     hidden: view === 'hidden',
     q: view === 'all' ? q : '',
+    game: view === 'all' ? game : '',
     sort: sortParam ?? (view === 'reported' ? 'reports' : 'newest'),
     page,
   };
@@ -380,6 +389,21 @@ function IdeaQueue({ view, me }: { view: 'reported' | 'hidden' | 'removed' | 'al
               aria-label="Search ideas"
             />
           </div>
+          {games.length > 1 && (
+            <select
+              className={field}
+              value={game}
+              onChange={(e) => update('game', e.target.value || null)}
+              aria-label="Game"
+            >
+              <option value="">Any game</option>
+              {games.map((g) => (
+                <option key={g.slug} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             className={field}
             value={statusParam}
@@ -454,6 +478,7 @@ function IdeaQueue({ view, me }: { view: 'reported' | 'hidden' | 'removed' | 'al
                   s={s}
                   me={me}
                   modView
+                  showGame={games.length > 1}
                   selected={selected.includes(s.id)}
                   onSelect={(on) => toggle(s.id, on)}
                 />
@@ -476,8 +501,10 @@ export default function ModerationPage() {
   const me = meData?.user ?? null;
   const isMod = isModRole(me?.role);
   const [params, setParams] = useSearchParams();
-  const counts = useModList({ status: 'all', reported: true, hidden: false, q: '', sort: 'reports', page: 1 }, isMod)
-    .data?.counts;
+  const counts = useModList(
+    { status: 'all', reported: true, hidden: false, q: '', game: '', sort: 'reports', page: 1 },
+    isMod
+  ).data?.counts;
   const viewParam = params.get('view') as View | null;
   const views: { key: View; label: string; count?: number }[] = [
     { key: 'reported', label: 'Reported', count: counts?.reported },
@@ -485,7 +512,12 @@ export default function ModerationPage() {
     { key: 'removed', label: 'Removed', count: counts?.status.removed },
     { key: 'all', label: 'All ideas' },
     { key: 'activity', label: 'Activity' },
-    ...(me?.role === 'admin' ? [{ key: 'team' as View, label: 'Team' }] : []),
+    ...(me?.role === 'admin'
+      ? [
+          { key: 'games' as View, label: 'Games' },
+          { key: 'team' as View, label: 'Team' },
+        ]
+      : []),
   ];
   const view: View = views.some((v) => v.key === viewParam) ? viewParam! : 'reported';
 
@@ -504,6 +536,7 @@ export default function ModerationPage() {
     );
   else if (!isMod) content = <Notice>This page is for moderators.</Notice>;
   else if (view === 'activity') content = <Activity />;
+  else if (view === 'games') content = <GamesAdmin />;
   else if (view === 'team') content = <Team />;
   else content = <IdeaQueue key={view} view={view} me={me} />;
 

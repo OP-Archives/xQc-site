@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useMe, useMyVotes, useSuggestion, useVote } from './hooks';
+import { useGames, useMe, useMyVotes, useSuggestion, useVote } from './hooks';
 import SuggestionCard from './SuggestionCard';
 import type { VoteValue } from './types';
 import { AuthBar, LoginButton, Notice, PageShell, shortDate, SubNav } from './ui';
@@ -13,11 +13,12 @@ export default function IdeaPage() {
   const user = me?.user ?? null;
   const idea = useSuggestion(id);
   const { data: myVotes } = useMyVotes(!!user);
+  const multi = (useGames().data?.data.length ?? 0) > 1;
   const vote = useVote(!!user?.council);
   const [flash, setFlash] = useState<{ text: string; login?: boolean } | null>(null);
 
   useEffect(() => {
-    if (idea.data) document.title = `${idea.data.title} - Ideas for The Last Drive`;
+    if (idea.data) document.title = `${idea.data.title} - Ideas for ${idea.data.gameName}`;
   }, [idea.data]);
 
   const onVote = (value: VoteValue) => {
@@ -34,11 +35,11 @@ export default function IdeaPage() {
         <AuthBar />
       </header>
       <Link
-        to="/suggestions"
+        to={multi && idea.data ? `/suggestions?game=${idea.data.game}` : '/suggestions'}
         className="mb-4 inline-flex items-center gap-1 text-sm text-text-secondary hover:text-primary"
       >
         <ArrowLeft size={16} />
-        All ideas
+        {multi && idea.data ? `Ideas for ${idea.data.gameName}` : 'All ideas'}
       </Link>
       {flash && (
         <Notice onDismiss={() => setFlash(null)}>

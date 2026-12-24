@@ -20,6 +20,8 @@ interface Props {
   modView?: boolean;
   /** Idea page: no link on the title, body never clamped. */
   standalone?: boolean;
+  /** Name the game (when the list mixes several). */
+  showGame?: boolean;
   selected?: boolean;
   onSelect?: (_on: boolean) => void;
 }
@@ -42,6 +44,7 @@ export default function SuggestionCard({
   footer,
   modView,
   standalone,
+  showGame,
   selected,
   onSelect,
 }: Props) {
@@ -153,6 +156,7 @@ export default function SuggestionCard({
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-text-secondary">
+          {showGame && <span className="font-semibold text-text-primary">{s.gameName}</span>}
           <span className="rounded bg-dark-hover px-2 py-0.5 font-medium text-text-primary">{s.category}</span>
           <span className="inline-flex items-center gap-1.5">
             <Avatar src={s.authorAvatar} name={s.authorName} size={16} />

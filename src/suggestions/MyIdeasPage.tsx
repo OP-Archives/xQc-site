@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMe, useMySuggestions } from './hooks';
+import { useGames, useMe, useMySuggestions } from './hooks';
 import SuggestionCard from './SuggestionCard';
 import type { SuggestionStatus } from './types';
 import { AuthBar, LoginButton, Notice, PageShell, STATUS_META, SubNav } from './ui';
@@ -9,6 +9,7 @@ export default function MyIdeasPage() {
   const { data: me, isLoading: meLoading } = useMe();
   const user = me?.user ?? null;
   const mine = useMySuggestions(!!user);
+  const multi = (useGames().data?.data.length ?? 0) > 1;
   const [filter, setFilter] = useState<SuggestionStatus | 'all'>('all');
   const all = mine.data?.data ?? [];
   const shown = filter === 'all' ? all : all.filter((s) => s.status === filter);
@@ -65,7 +66,7 @@ export default function MyIdeasPage() {
         <ol className="space-y-3">
           {shown.map((s) => (
             <li key={s.id}>
-              <SuggestionCard s={s} />
+              <SuggestionCard s={s} showGame={multi} />
             </li>
           ))}
         </ol>

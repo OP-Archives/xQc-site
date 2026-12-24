@@ -152,12 +152,20 @@ export function Notice({
   );
 }
 
-export function LoginButton({ label = 'Log in with Twitch', next }: { label?: string; next?: string }) {
+export function LoginButton({
+  label = 'Log in with Twitch',
+  next,
+  checkSub,
+}: {
+  label?: string;
+  next?: string;
+  checkSub?: boolean;
+}) {
   const location = useLocation();
   const target = next ?? `${location.pathname}${location.search}`;
   return (
     <a
-      href={loginUrl(target)}
+      href={loginUrl(target, checkSub)}
       className="inline-flex items-center gap-2 rounded-md bg-[#9146ff] px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#7c3aed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9146ff]"
     >
       <TwitchGlyph size={16} />
@@ -223,6 +231,7 @@ export const AUTH_ERRORS: Record<string, string> = {
   twitch: "Twitch didn't respond. Try logging in again in a moment.",
   server: 'Something went wrong while logging you in. Try again.',
   banned: "This account can't use suggestions.",
+  sub: "You're logged in, but Twitch couldn't confirm your sub. Try again in a moment.",
 };
 
 export function shortDate(iso: string): string {

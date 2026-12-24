@@ -32,10 +32,12 @@ const field =
 
 function DuplicatePicker({
   selfId,
+  game,
   value,
   onChange,
 }: {
   selfId: string;
+  game: string;
   value: { id: string; title: string } | null;
   onChange: (_v: { id: string; title: string } | null) => void;
 }) {
@@ -43,7 +45,7 @@ function DuplicatePicker({
   const [q, setQ] = useState('');
   const debounced = useDebouncedSetter(setQ, 300);
   const results = useModList(
-    { status: 'all', reported: false, hidden: false, q, sort: 'top', page: 1 },
+    { status: 'all', reported: false, hidden: false, q, game, sort: 'top', page: 1 },
     q.trim().length >= 2
   );
   const options = (results.data?.data ?? []).filter(
@@ -246,7 +248,7 @@ export default function ManagePanel({ s, me, onDone }: { s: Suggestion; me: MeUs
 
       {target === 'duplicate' && (
         <div className="mt-3">
-          <DuplicatePicker selfId={s.id} value={dup} onChange={setDup} />
+          <DuplicatePicker selfId={s.id} game={s.game} value={dup} onChange={setDup} />
         </div>
       )}
 

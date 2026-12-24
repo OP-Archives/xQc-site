@@ -1,5 +1,7 @@
 import type {
   CouncilMember,
+  Game,
+  GameChange,
   ListParams,
   MeUser,
   ModAction,
@@ -60,11 +62,25 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export const loginUrl = (next: string) => `${API}/auth/twitch/login?next=${encodeURIComponent(next)}`;
+/** checkSub also asks Twitch whether the user is subscribed (needed to post ideas). */
+export const loginUrl = (next: string, checkSub = false) =>
+  `${API}/auth/twitch/login?next=${encodeURIComponent(next)}${checkSub ? '&sub=1' : ''}`;
 
 export const getConfig = () => request<SuggestionsConfig>('/config');
 
 export const getCouncil = () => request<{ data: CouncilMember[]; weight: number }>('/council');
+
+export const getGames = () => request<{ data: Game[] }>('/games');
+
+/** Admin only. Every change answers with the updated list. */
+export const changeGame = (c: GameChange) => {
+  const at = c.type === 'add' ? '' : `/${encodeURIComponent(c.slug)}${c.type === 'delete' ? '/delete' : ''}`;
+  const body = c.type === 'add' ? { name: c.name } : c.type === 'update' ? { name: c.name, open: c.open } : undefined;
+  return request<{ data: Game[] }>(`/admin/games${at}`, {
+    method: 'POST',
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+};
 
 export const getMe = () => request<{ user: MeUser | null }>('/me');
 
@@ -74,13 +90,14 @@ export const getMySuggestions = () => request<{ data: Suggestion[] }>('/me/sugge
 
 export const logout = () => request<void>('/auth/logout', { method: 'POST' });
 
-export function listSuggestions({ sort, category, status, council, page }: ListParams, signal?: AbortSignal) {
+export function listSuggestions({ game, sort, category, status, council, page }: ListParams, signal?: AbortSignal) {
   // Fixed parameter set and order so the nginx cache key stays stable.
   const q = new URLSearchParams({ sort, page: String(page) });
   if (category) q.set('category', category);
   if (status) q.set('status', status);
   if (council) q.set('council', '1');
-  return request<SuggestionsResponse>(`/suggestions?${q.toString()}`, { signal });
+  const base = game ? `/games/${encodeURIComponent(game)}/suggestions` : '/suggestions';
+  return request<SuggestionsResponse>(`${base}?${q.toString()}`, { signal });
 }
 
 export const getSuggestion = (id: string, signal?: AbortSignal) =>
@@ -103,11 +120,12 @@ export const reportSuggestion = (id: string, reason: ReportReason) =>
 
 // ---- moderation ----
 
-export function getModList({ status, reported, hidden, q, sort, page }: ModListParams, signal?: AbortSignal) {
+export function getModList({ status, reported, hidden, q, game, sort, page }: ModListParams, signal?: AbortSignal) {
   const p = new URLSearchParams({ status, sort, page: String(page) });
   if (reported) p.set('reported', '1');
   if (hidden) p.set('hidden', '1');
   if (q) p.set('q', q);
+  if (game) p.set('game', game);
   return request<ModListResponse>(`/mod/suggestions?${p.toString()}`, { signal });
 }
 

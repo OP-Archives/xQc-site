@@ -10,10 +10,12 @@ import {
 import {
   ApiError,
   bulkSetStatus,
+  changeGame,
   createSuggestion,
   dismissReports,
   getConfig,
   getCouncil,
+  getGames,
   getMe,
   getModActions,
   getModList,
@@ -30,6 +32,8 @@ import {
   updateTeam,
 } from './suggestions-client';
 import type {
+  Game,
+  GameChange,
   ListParams,
   ModListParams,
   ModListResponse,
@@ -55,6 +59,7 @@ export const KEY = {
   mod: ['suggestions', 'mod'],
   config: ['suggestions', 'config'],
   council: ['suggestions', 'council'],
+  games: ['suggestions', 'games'],
   actions: ['suggestions', 'mod-actions'],
   team: ['suggestions', 'team'],
 } as const;
@@ -69,6 +74,22 @@ export function useSuggestionsConfig() {
 
 export function useCouncil() {
   return useQuery({ queryKey: KEY.council, queryFn: getCouncil, staleTime: 5 * 60_000, ...inline });
+}
+
+export function useGames() {
+  return useQuery({ queryKey: KEY.games, queryFn: getGames, staleTime: 60_000, ...inline });
+}
+
+/** The answer is the new list, so the public (cached) one isn't refetched. */
+export function useGameAdmin() {
+  const qc = useQueryClient();
+  return useMutation<{ data: Game[] }, ApiError, GameChange>({
+    mutationFn: changeGame,
+    onSuccess: (res) => {
+      qc.setQueryData(KEY.games, res);
+      qc.invalidateQueries({ queryKey: KEY.actions });
+    },
+  });
 }
 
 export function useSuggestionsList(params: ListParams) {
