@@ -46,6 +46,7 @@ function describe(a: ModAction): string {
     'role:user': 'removed mod rights from',
     'role:admin': 'made an admin:',
     'game:add': 'added the game',
+    'game:move': 'changed the position of',
     'game:rename': 'renamed a game to',
     'game:close': 'closed to new ideas:',
     'game:open': 'reopened to new ideas:',

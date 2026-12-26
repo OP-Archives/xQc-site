@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import { useGameAdmin, useGames } from './hooks';
 import type { Game } from './types';
@@ -46,7 +47,7 @@ const field =
 const small =
   'rounded border border-border px-2 py-1 text-xs font-medium text-text-primary hover:bg-dark-hover disabled:opacity-40';
 
-function GameRow({ g }: { g: Game }) {
+function GameRow({ g, canUp, canDown }: { g: Game; canUp: boolean; canDown: boolean }) {
   const admin = useGameAdmin();
   const [name, setName] = useState<string | null>(null);
   return (
@@ -85,7 +86,25 @@ function GameRow({ g }: { g: Game }) {
           </form>
         )}
         {name === null && (
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button
+              className={small}
+              disabled={!canUp || admin.isPending}
+              aria-label={`Move ${g.name} up`}
+              title="Move up"
+              onClick={() => admin.mutate({ type: 'move', slug: g.slug, direction: 'up' })}
+            >
+              <ArrowUp size={14} />
+            </button>
+            <button
+              className={small}
+              disabled={!canDown || admin.isPending}
+              aria-label={`Move ${g.name} down`}
+              title="Move down"
+              onClick={() => admin.mutate({ type: 'move', slug: g.slug, direction: 'down' })}
+            >
+              <ArrowDown size={14} />
+            </button>
             <button className={small} onClick={() => setName(g.name)}>
               Rename
             </button>
@@ -150,15 +169,17 @@ export function GamesAdmin() {
         </div>
         {add.isError && <p className="mt-2 text-sm text-red-300">{add.error.message}</p>}
         <p className="mt-3 text-xs text-text-secondary">
-          Closing a game stops new ideas. The ones already posted stay up and people can still vote on them.
+          Closing a game stops new ideas. The ones already posted stay up and people can still vote on them. Use the
+          arrows to set the order people see. New games go last.
         </p>
       </form>
       {games.isLoading && <div className="h-32 animate-pulse rounded-xl bg-dark-light" />}
       {games.isError && <Notice tone="error">{games.error.message}</Notice>}
       {games.data && (
         <ul className="divide-y divide-border rounded-xl border border-border bg-dark-light">
-          {games.data.data.map((g) => (
-            <GameRow key={g.slug} g={g} />
+          {games.data.data.map((g, i, all) => (
+            // Closed games are always listed after open ones, so moves stay within each group.
+            <GameRow key={g.slug} g={g} canUp={all[i - 1]?.open === g.open} canDown={all[i + 1]?.open === g.open} />
           ))}
         </ul>
       )}

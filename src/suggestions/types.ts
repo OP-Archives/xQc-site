@@ -113,6 +113,7 @@ export interface Game {
 export type GameChange =
   | { type: 'add'; name: string }
   | { type: 'update'; slug: string; name?: string; open?: boolean }
+  | { type: 'move'; slug: string; direction: 'up' | 'down' }
   | { type: 'delete'; slug: string };
 
 export interface ListParams {

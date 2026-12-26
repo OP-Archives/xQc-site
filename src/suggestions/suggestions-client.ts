@@ -74,8 +74,16 @@ export const getGames = () => request<{ data: Game[] }>('/games');
 
 /** Admin only. Every change answers with the updated list. */
 export const changeGame = (c: GameChange) => {
-  const at = c.type === 'add' ? '' : `/${encodeURIComponent(c.slug)}${c.type === 'delete' ? '/delete' : ''}`;
-  const body = c.type === 'add' ? { name: c.name } : c.type === 'update' ? { name: c.name, open: c.open } : undefined;
+  const action = c.type === 'move' || c.type === 'delete' ? `/${c.type}` : '';
+  const at = c.type === 'add' ? '' : `/${encodeURIComponent(c.slug)}${action}`;
+  const body =
+    c.type === 'add'
+      ? { name: c.name }
+      : c.type === 'update'
+        ? { name: c.name, open: c.open }
+        : c.type === 'move'
+          ? { direction: c.direction }
+          : undefined;
   return request<{ data: Game[] }>(`/admin/games${at}`, {
     method: 'POST',
     ...(body ? { body: JSON.stringify(body) } : {}),
