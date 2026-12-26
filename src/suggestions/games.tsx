@@ -24,7 +24,7 @@ export function GameSwitcher({
   return (
     <nav aria-label="Choose a game" className="mb-6 flex gap-2 overflow-x-auto [scrollbar-width:none]">
       <button className={chip(!value)} aria-current={!value ? 'true' : undefined} onClick={() => onChange('')}>
-        All games
+        All suggestions
       </button>
       {games.map((g) => (
         <button
